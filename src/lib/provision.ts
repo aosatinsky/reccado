@@ -1,4 +1,5 @@
 import { getDomainByName, insertDomain, insertMailbox } from "#/db/d1";
+import { ensurePrimaryAlias } from "#/lib/admin/mailboxes";
 import { type DmarcAlignment, type DmarcPolicy, ensureDmarcRecord } from "#/lib/dns-gate";
 import { canonicalPrimaryAddress, generateMailboxId } from "#/lib/mailbox-id";
 import { fetchWithTimeout } from "#/lib/runtime-config";
@@ -395,7 +396,20 @@ async function stepMailbox(
 			.bind(address)
 			.first<{ mailbox_id: string }>();
 		if (existing) {
-			return { state: "already", detail: `${address} is already mailbox ${existing.mailbox_id}.` };
+			// Re-running is how a half-made mailbox gets finished, so its alias is
+			// checked here too, not only on creation.
+			const { aliasCreated, aliasReason } = await ensurePrimaryAlias(
+				db,
+				existing.mailbox_id,
+				address,
+			);
+			if (aliasReason) return { state: "failed", error: aliasReason };
+			return aliasCreated
+				? {
+						state: "done",
+						detail: `${address} was already mailbox ${existing.mailbox_id} but received nothing; added its alias.`,
+					}
+				: { state: "already", detail: `${address} is already mailbox ${existing.mailbox_id}.` };
 		}
 		const id = await insertMailbox(db, {
 			mailbox_id: generateMailboxId(),
@@ -407,6 +421,13 @@ async function stepMailbox(
 			// the caller decides rather than this defaulting to something convenient.
 			owner_email: mailbox.ownerEmail ?? null,
 		});
+		const { aliasReason } = await ensurePrimaryAlias(db, id, address);
+		if (aliasReason) {
+			return {
+				state: "failed",
+				error: `Created mailbox ${id}, but it receives nothing: ${aliasReason}`,
+			};
+		}
 		return { state: "done", detail: `Created mailbox ${id} for ${address}.` };
 	} catch (error) {
 		return { state: "failed", error: error instanceof Error ? error.message : String(error) };

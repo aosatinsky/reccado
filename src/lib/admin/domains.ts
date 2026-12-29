@@ -120,6 +120,11 @@ export async function provisionDomain(
 		dmarc: body.dmarc,
 		inbound: body.inbound,
 		feedbackQueueId: env.FEEDBACK_QUEUE_ID?.trim() || undefined,
-		mailbox: body.mailbox,
+		// Whoever runs this owns the mailbox, as when they add one by itself. With no
+		// owner its API keys, templates and MCP access are closed to everybody.
+		mailbox: body.mailbox && {
+			...body.mailbox,
+			ownerEmail: body.mailbox.ownerEmail ?? actor.email,
+		},
 	});
 }

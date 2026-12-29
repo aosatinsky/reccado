@@ -15,7 +15,15 @@ import {
 import { AdminError } from "./errors";
 import { mailboxIdFromPrimaryAddress } from "../mailbox-id";
 
-async function ensurePrimaryAlias(db: D1Database, mailboxId: string, primaryAddress: string) {
+/**
+ * The alias is what inbound mail is matched on: a mailbox without one exists and
+ * receives nothing. Every path that creates a mailbox goes through here.
+ */
+export async function ensurePrimaryAlias(
+	db: D1Database,
+	mailboxId: string,
+	primaryAddress: string,
+) {
 	const domainName = primaryAddress.split("@")[1];
 	if (!domainName)
 		return { alias: null, aliasCreated: false, aliasReason: "Address has no domain part." };

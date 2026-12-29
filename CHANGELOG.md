@@ -460,6 +460,11 @@ read/search/draft endpoint.
 
 ### Fixed
 
+- **The first mailbox made by "Add domain" receives mail.** It was created without its alias, so
+  every message to it was rejected with `unmatched_recipient`, and without an owner, so its API keys,
+  templates and MCP access were closed. Running "Add domain" again with the same address adds a
+  missing alias.
+
 - **Editing an API key's template allowlist works on existing mailboxes (2026-11-27).**
   `manage_api_key` `templates` (kind `api_key_templates`) failed in production with
   `CHECK constraint failed: event_type IN ('created', 'revoked', 'rotated', 'sender_name_updated')`:

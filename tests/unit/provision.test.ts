@@ -1,6 +1,6 @@
 import { env } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";
-import { insertDomain } from "#/db/d1";
+import { insertDomain, resolveRoutingForRecipient } from "#/db/d1";
 import {
 	type CloudflareClient,
 	FEEDBACK_EVENT_TYPES,
@@ -384,5 +384,25 @@ describe("mailbox step", () => {
 		);
 		expect(step(first, "mailbox")?.state).toBe("done");
 		expect(step(second, "mailbox")?.state).toBe("already");
+		// The point of the mailbox: mail to its address is stored in it.
+		expect(await resolveRoutingForRecipient(env.INDEX_DB, address)).toMatchObject({
+			action: "store",
+		});
+
+		// One made before the alias was created here is repaired by running again.
+		await env.INDEX_DB.prepare("DELETE FROM aliases WHERE alias_address = ?").bind(address).run();
+		expect(await resolveRoutingForRecipient(env.INDEX_DB, address)).toMatchObject({
+			action: "reject",
+		});
+		const repaired = await provisionSendingDomain(
+			ENV,
+			env.INDEX_DB,
+			{ zone, sendingDomain: `notify.${zone}`, dmarc: { policy: "none" }, mailbox: { address } },
+			fakeCloudflare().client,
+		);
+		expect(step(repaired, "mailbox")?.state).toBe("done");
+		expect(await resolveRoutingForRecipient(env.INDEX_DB, address)).toMatchObject({
+			action: "store",
+		});
 	});
 });
