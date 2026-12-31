@@ -412,3 +412,8 @@ export const addUserSchema = userAccessSchema.extend({
 
 /** PUT /api/users/:email: replaces the role and the whole access list. */
 export const updateUserSchema = userAccessSchema;
+
+/** PUT /api/agent-autosend/:mailboxId. The bounds match the CHECK in migration 0037. */
+export const agentAutosendSchema = z.object({
+	dailyLimit: z.number().int().min(1).max(1000),
+});

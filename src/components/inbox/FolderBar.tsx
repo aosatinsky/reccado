@@ -179,8 +179,8 @@ function MoreFolders({
 
 /**
  * "● Agent on · reads and drafts, never sends alone" — only when an MCP client
- * is actually authorized. "Never sends alone" is the approval invariant, so it
- * is always true; "reads and drafts" only when those scopes were granted.
+ * is actually authorized. "Reads and drafts" only when those scopes were
+ * granted; "sends alone" when the owner allowed it for some mailbox.
  */
 function AgentStatusNote({ agent }: { agent: AgentStatus }) {
 	if (agent.state === "unknown") return null;
@@ -198,16 +198,17 @@ function AgentStatusNote({ agent }: { agent: AgentStatus }) {
 			</Link>
 		);
 	}
+	const sends = agent.sendsAlone ? "sends alone where you allow it" : "never sends alone";
 	const what =
 		agent.canRead && agent.canDraft
-			? "reads and drafts, never sends alone"
+			? `reads and drafts, ${sends}`
 			: agent.canRead
-				? "reads, never sends alone"
-				: "never sends alone";
+				? `reads, ${sends}`
+				: sends;
 	return (
 		<div
 			className="hidden shrink-0 items-center gap-2 text-label text-text-muted lg:flex"
-			title={`${agent.clients} connected ${agent.clients === 1 ? "app" : "apps"}. Every send it asks for needs your approval.`}
+			title={`${agent.clients} connected ${agent.clients === 1 ? "app" : "apps"}. ${agent.sendsAlone ? "Settings → Agent access lists the mailboxes it sends from without asking." : "Every send it asks for needs your approval."}`}
 		>
 			<StatusDot tone="agent" />
 			<span>

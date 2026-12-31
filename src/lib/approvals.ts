@@ -89,8 +89,12 @@ export type IntentView = {
 	expiresAt: string | null;
 };
 
-/** Where the owner approved: the web session on `/approve/:id` or an inline MCP client form. Telegram only notifies. */
-export type ApprovalChannel = "web" | "mcp_client";
+/**
+ * Where the owner approved: the web session on `/approve/:id`, an inline MCP client form, or, for
+ * a send only, `auto`: the standing permission they gave the mailbox (src/db/agent-autosend.ts).
+ * Telegram only notifies.
+ */
+export type ApprovalChannel = "web" | "mcp_client" | "auto";
 
 export type McpApprovalProof = {
 	intentId: string;
@@ -871,6 +875,10 @@ export async function approveIntent(
 	if (input.channel === "mcp_client" && controlPlaneKind(row.kind)?.redact) {
 		return { ...(await getIntentStatus(env, input.id)), error: "forbidden" };
 	}
+	// The standing permission covers sending mail from one mailbox, never a control-plane change.
+	if (input.channel === "auto" && row.kind !== "send") {
+		return { ...(await getIntentStatus(env, input.id)), error: "forbidden" };
+	}
 	// The owner a control-plane change executes as: the web approver.
 	const actorUserId = input.approver;
 	if (row.kind === "send") {
@@ -905,7 +913,7 @@ export async function approveIntent(
 		tokenSub: row.token_sub ?? null,
 		tokenJti: row.token_jti ?? null,
 	});
-	if (row.kind === "send") return dispatchSend(env, row);
+	if (row.kind === "send") return dispatchSend(env, row, input.channel);
 	return dispatchControl(env, row, actorUserId!, {
 		channel: input.channel,
 		approver: input.approver,
@@ -998,6 +1006,7 @@ async function dispatchControl(
 async function dispatchSend(
 	env: Env,
 	row: ApprovalRow,
+	channel: ApprovalChannel,
 ): Promise<IntentStatus & { error?: string }> {
 	if (row.kind !== "send" || !row.mailbox_id || !row.draft_id || !row.payload_hash) {
 		return { ...(await getIntentStatus(env, row.token)), error: "unsupported_kind" };
@@ -1006,7 +1015,8 @@ async function dispatchSend(
 		mailboxId: row.mailbox_id,
 		draftId: row.draft_id,
 		attemptKey: row.token,
-		approvalMode: "human_confirmed",
+		// Nobody looked at this one: the ledger must not say a person confirmed it.
+		approvalMode: channel === "auto" ? "preauthorized_transactional" : "human_confirmed",
 		expectedPayloadHash: row.payload_hash,
 		approval: {
 			intentId: row.token,

@@ -80,7 +80,8 @@ export const SCOPE_COPY: Record<(typeof MCP_SCOPES)[number], ScopeCopy> = {
 	},
 	"mail:send": {
 		label: "Ask to send",
-		detail: "Propose messages. Each one is sent only after you approve it on this site.",
+		detail:
+			"Propose messages. Each one waits for your approval, except from mailboxes where you allowed sending without asking.",
 		gated: true,
 	},
 	"config:read": {

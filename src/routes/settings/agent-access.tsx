@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ConnectedApps } from "#/components/apps/ConnectedApps";
 import { AgentPolicyCard } from "#/components/settings/agent-access/AgentPolicyCard";
+import { AutosendCard } from "#/components/settings/agent-access/AutosendCard";
 import { ConnectAgentCard } from "#/components/settings/agent-access/ConnectAgentCard";
 import { TelegramCard } from "#/components/settings/agent-access/TelegramCard";
 import { SettingsShell } from "#/components/settings/SettingsShell";
@@ -9,7 +10,7 @@ export const Route = createFileRoute("/settings/agent-access")({ component: Agen
 
 /**
  * Settings → Agent access (Paper "Settings — Agent access"): the rule, the
- * connected MCP clients with their permissions and revoke, how to connect one,
+ * mailboxes agents may send from without asking, the connected MCP clients with their permissions and revoke, how to connect one,
  * and the Telegram notice channel.
  */
 function AgentAccessPage() {
@@ -19,6 +20,7 @@ function AgentAccessPage() {
 				<div className="flex flex-col gap-4 pb-4 xl:flex-row xl:items-start">
 					<div className="flex min-w-0 flex-1 flex-col gap-3.5">
 						<AgentPolicyCard />
+						<AutosendCard />
 						<ConnectedApps />
 					</div>
 					<div className="flex shrink-0 flex-col gap-3.5 xl:w-93">

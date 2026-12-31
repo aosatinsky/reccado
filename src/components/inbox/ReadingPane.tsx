@@ -172,7 +172,9 @@ function MailboxReady({ mailbox }: { mailbox: Mailbox }) {
 							label="Agent"
 							detail={
 								agent.state === "connected"
-									? "Connected. It reads and drafts; every send waits for you."
+									? agent.sendsAlone
+										? "Connected. It sends on its own from the mailboxes you allowed."
+										: "Connected. It reads and drafts; every send waits for you."
 									: "None connected. Agents read and draft only."
 							}
 							action={

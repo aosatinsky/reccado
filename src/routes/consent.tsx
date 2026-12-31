@@ -97,7 +97,10 @@ const HIGH_RISK: Record<string, { title: string; detail: ReactNode }> = {
 		detail: (
 			<>
 				It can propose as many messages as it likes.{" "}
-				<Gate>Each one is sent only after you approve it here.</Gate>
+				<Gate>
+					Each one waits for your approval, except from mailboxes where you allowed sending without
+					asking.
+				</Gate>
 			</>
 		),
 	},

@@ -25,7 +25,7 @@ import { createMcpTasks } from "./tasks";
 const MCP_INSTRUCTIONS = [
 	"Reccado is a self-hosted email inbox and control plane.",
 	"Use list_mailboxes to discover mailboxId, then save_draft before send.",
-	"Approval-gated tools never execute until the owner approves: clients declaring form elicitation get an inline approval form, URL-only clients get a URL prompt, and task-capable clients may receive a durable task (poll tasks/get, answer with tasks/update, cancel with tasks/cancel); other clients get a pending result with approvalUrl and can re-call the same tool with intentId to check status.",
+	"The owner may allow automatic sending for a mailbox: send then sends in the same call. Everything else that is approval-gated never executes until the owner approves: clients declaring form elicitation get an inline approval form, URL-only clients get a URL prompt, and task-capable clients may receive a durable task (poll tasks/get, answer with tasks/update, cancel with tasks/cancel); other clients get a pending result with approvalUrl and can re-call the same tool with intentId to check status.",
 	"Use events/list, events/poll or events/stream for mail.received, approval.updated and send.delivery when the client supports the events extension. Absence of a send.delivery event does not prove delivery.",
 	"Structured message reads are available at reccado://mailboxes/{mailboxId}/messages/{messageId}; raw MIME and attachments remain resource templates.",
 ].join(" ");

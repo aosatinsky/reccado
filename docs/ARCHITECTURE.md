@@ -170,7 +170,8 @@ flowchart LR
    agent-initiated send needs the hash-bound approval; the owner may send an agent-written draft
    directly with the owner web session, bound to the content they were shown (the web confirm-send
    carries the draft's `content_fingerprint`, the DO answers `draft_changed` on any difference);
-   never from Telegram.
+   never from Telegram. The owner may waive the click for one mailbox (`agent_autosend`): the intent
+   is then approved as channel `auto` in the same call, under a daily limit.
 4. On approval, the Durable Object records an outbox attempt with an idempotency key.
 5. Simple sends call the `send_email` binding under DO/API control.
 6. Long sends with waits, retries, or policy checks use a Workflow and write results back to

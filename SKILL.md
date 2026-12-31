@@ -295,7 +295,9 @@ max, no credentials sent), so an agent loading a template set does not re-emit e
 result lists each id as `created` / `updated` / `unchanged` / `archived` (archived ids are left
 alone; unlisted templates are never touched) with its content `sha256`, and one `restore` of the
 returned snapshot undoes the whole sync. `list_config` with `templates: "summary"` returns the same
-per-template `sha256` and body sizes instead of the bodies, for cheap verification. An agent must never try to
+per-template `sha256` and body sizes instead of the bodies, for cheap verification. The owner may allow
+automatic sending for a mailbox (Settings → Agent access, web session only), and `send` then sends in
+the same call, up to a daily limit. An agent must never try to
 approve, replay or bypass that step, and the owner registry is not reachable over MCP.
 `save_draft` takes `bodyText` (plain) or `bodyMarkdown` (exactly one): the Markdown subset —
 paragraphs, bold/italic, inline and fenced code, http(s)/mailto links, lists, headings, quotes, rules —

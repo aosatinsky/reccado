@@ -556,8 +556,15 @@ the owner, where the page shows the formatted version as it will go out, with ev
 written next to it; the HTML is part of the frozen payload the approval is bound to. You can also
 skip the request: open the agent's draft in your inbox and press Send yourself (it goes out
 exactly as you see it; if the agent changes it after you opened it, nothing is sent and you are
-asked to review it again), or edit it, which makes it your draft. The agent itself can never send,
-and Telegram cannot send an agent's draft.
+asked to review it again), or edit it, which makes it your draft. Telegram cannot send an agent's
+draft.
+
+**Sending without asking you.** To let an agent run on its own, open Settings → Agent access → "Send
+without asking" and allow the mailboxes you choose, each with a limit per 24 hours. `send` then sends
+in the same call; past the limit it asks you again. It is off by default and an agent cannot turn it
+on. Read the trade-off in [`SECURITY.md`](SECURITY.md#outbound-sending-requires-human-confirmation)
+first: anyone can write to a mailbox, and without your approval a malicious message that tricks the
+agent can make it send. Your MCP client may also ask before each tool call; that is its own setting.
 
 **Connect a client the standard way** — one URL, then a browser login. No setup step on your side:
 

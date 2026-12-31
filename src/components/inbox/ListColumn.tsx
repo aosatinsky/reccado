@@ -877,7 +877,7 @@ export function ApprovalsList({
 					<EmptyState
 						icon={<ShieldCheck />}
 						title="Nothing waiting for you"
-						hint="When an agent asks to send a message or make a sensitive change, it waits here until you approve it. Agents never send on their own."
+						hint="When an agent asks to send a message or make a sensitive change, it waits here until you approve it. Mailboxes where you allowed sending without asking skip this."
 						className={decidedToday.length ? "min-h-48" : undefined}
 					/>
 				) : (

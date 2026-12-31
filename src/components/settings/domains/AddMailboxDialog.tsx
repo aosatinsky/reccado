@@ -262,7 +262,8 @@ export function AddMailboxDialog({
 			footer={
 				<>
 					<DialogFooterNote icon={<Lock aria-hidden />}>
-						The agent can read and draft here. Sending needs your approval.
+						The agent can read and draft here. Sending needs your approval unless you allow it
+						later.
 					</DialogFooterNote>
 					<Button variant="ghost" onClick={onClose} disabled={busy}>
 						Cancel

@@ -11,6 +11,12 @@ package.
 
 ### Added
 
+- **Agents can send without asking, per mailbox.** Settings → Agent access → "Send without asking"
+  lets agents send from the mailboxes you choose, each with a limit per 24 hours; past it they ask
+  again. Off by default, turned on only from the web session, and only for `send`. Read "Automatic
+  sending" in `SECURITY.md` first. Needs `migrations/d1/0037_agent_autosend.sql` applied before
+  deploying.
+
 - **Settings → Users: who can sign in, and which mailboxes they open.** Add another person by email
   and they sign in at `/login` with an emailed code. An **admin** opens every mailbox and changes
   settings. Anyone else reads and sends only from the mailboxes and domains you pick (a domain

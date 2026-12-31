@@ -41,7 +41,8 @@ function Column({
 /**
  * The rule, stated plainly (AGENTS.md "Outbound sending"): an agent reads and
  * drafts on its own; every send and every critical control-plane change only
- * creates an approval the owner gives on /approve/:id with the web session.
+ * creates an approval the owner gives on /approve/:id with the web session. The
+ * one exception is a send from a mailbox listed in AutosendCard, right below.
  */
 export function AgentPolicyCard(): ReactElement {
 	return (
@@ -54,8 +55,8 @@ export function AgentPolicyCard(): ReactElement {
 					Agents read and draft. You approve.
 				</h1>
 				<p className="m-0 text-label text-text-muted">
-					An agent you connect works inside these limits, whatever it is asked to do. Sends and
-					critical changes wait for you on this site.
+					An agent you connect works inside these limits, whatever it is asked to do. Critical
+					changes wait for you on this site, and so do sends unless you allow a mailbox below.
 				</p>
 			</div>
 			<div className="flex flex-col border-t border-border-card md:flex-row">
@@ -64,11 +65,12 @@ export function AgentPolicyCard(): ReactElement {
 					can undo.
 				</Column>
 				<Column tone="approval" title="Only with your approval" titleClassName="text-approval">
-					Sending any mail. Creating or rotating API keys. Adding or disabling a domain. Forwarding
-					outside your domains. Removing a suppression.
+					Sending mail, except from the mailboxes you allow below. Creating or rotating API keys.
+					Adding or disabling a domain. Forwarding outside your domains. Removing a suppression.
 				</Column>
 				<Column tone="ink" title="Never">
-					Approve its own request. See a key&apos;s secret. Change who owns this inbox.
+					Approve its own request or allow itself to send. See a key&apos;s secret. Change who owns
+					this inbox.
 				</Column>
 			</div>
 		</SettingsCard>

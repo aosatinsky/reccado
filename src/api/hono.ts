@@ -7,6 +7,7 @@ import * as mailboxAdmin from "../lib/admin/mailboxes";
 import * as routingAdmin from "../lib/admin/routing";
 import { AppError } from "../lib/errors";
 import { getAuthConfigStatus, isLocalRequest } from "../lib/runtime-config";
+import { registerAgentAutosendRoutes } from "./agent-autosend-routes";
 import { registerApprovalRoutes } from "./approval-routes";
 import { type getAuthContext, requireAuth } from "./auth";
 import { handleAuthRequest, handleSetPasswordRequest } from "./better-auth";
@@ -499,6 +500,7 @@ export function createApiApp(): Hono<ApiBindings> {
 	registerApprovalRoutes(api);
 	registerCloudflareReadRoutes(api);
 	registerUserRoutes(api);
+	registerAgentAutosendRoutes(api);
 
 	// MCP endpoint: forward all methods (GET/POST/OPTIONS) to the MCP handler.
 	api.all("/mcp", async (c) => {

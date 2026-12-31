@@ -3,6 +3,7 @@ import { env } from "cloudflare:workers";
 import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";
 import { handleAuthRequest } from "#/api/better-auth";
+import { enableAgentAutosend } from "#/db/agent-autosend";
 import { insertMailbox } from "#/db/d1";
 import {
 	approveIntent,
@@ -38,7 +39,9 @@ import migrationAudit from "../../migrations/d1/0025_outbound_audit.sql?raw";
 import migrationApprovalMeta from "../../migrations/d1/0026_approval_metadata.sql?raw";
 import migrationIntentPayload from "../../migrations/d1/0027_intent_payload.sql?raw";
 import migrationPendingUnique from "../../migrations/d1/0028_approval_pending_unique.sql?raw";
+import migrationPolicies from "../../migrations/d1/0029_mcp_client_policies.sql?raw";
 import migrationTasks from "../../migrations/d1/0032_mcp_tasks.sql?raw";
+import migrationAutosend from "../../migrations/d1/0037_agent_autosend.sql?raw";
 import { McpServer, createMcpHandler, type ServerContext } from "@modelcontextprotocol/server";
 import { registerSendTool } from "../../src/mcp/send-tool";
 import { approvalFormMessage, makeIntentCodec } from "../../src/mcp/intent-flow";
@@ -71,7 +74,9 @@ beforeAll(async () => {
 		migrationApprovalMeta,
 		migrationIntentPayload,
 		migrationPendingUnique,
+		migrationPolicies,
 		migrationTasks,
+		migrationAutosend,
 	);
 	await db
 		.prepare(
@@ -1728,5 +1733,182 @@ describe("mcp send approval", () => {
 		const result = await webApprove(env, { userId: owner.userId }, { id: intent.id, payloadHash });
 		expect(result.error).toBe("stale");
 		expect(await messageCount(stub)).toBe(0);
+	});
+});
+
+describe("a mailbox its owner lets agents send from", () => {
+	/** Sending signs with the shared env's secret (the tool reads the same env object). */
+	async function withSecret<T>(run: () => Promise<T>): Promise<T> {
+		const shared = env as Env;
+		const before = shared.BETTER_AUTH_SECRET;
+		shared.BETTER_AUTH_SECRET = TEST_SECRET;
+		try {
+			return await run();
+		} finally {
+			shared.BETTER_AUTH_SECRET = before;
+		}
+	}
+	const structured = (response: { result?: Record<string, unknown> }) =>
+		response.result?.structuredContent as Record<string, unknown> | undefined;
+	/** One more agent draft in a mailbox that already exists. */
+	async function anotherDraft(stub: DurableObjectStub, subject: string): Promise<string> {
+		const created = await stub.fetch("https://mailbox-do/drafts", {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({
+				to: ["stranger@example.net"],
+				subject,
+				bodyText: subject,
+				origin: "mcp",
+			}),
+		});
+		return ((await created.json()) as { id: string }).id;
+	}
+	const api = async (jar: Jar, method: string, path: string, body?: unknown, origin = ORIGIN) => {
+		const ctx = createExecutionContext();
+		const response = await worker.fetch(
+			new Request(`${ORIGIN}${path}`, {
+				method,
+				headers: {
+					cookie: jar.header(),
+					"content-type": "application/json",
+					...(origin ? { origin } : {}),
+				},
+				body: body === undefined ? undefined : JSON.stringify(body),
+			}),
+			authEnv(),
+			ctx,
+		);
+		await waitOnExecutionContext(ctx);
+		return response;
+	};
+
+	it("sends in one call, once, and records that nobody clicked", async () => {
+		const email = "autosend-on@example.com";
+		const { owner, draft, callSend } = await wireSendFixture(email, "auto");
+		const enabled = await api(owner.jar, "PUT", `/api/agent-autosend/${draft.mailboxId}`, {
+			dailyLimit: 5,
+		});
+		expect(enabled.status, await enabled.clone().text()).toBe(200);
+		const notify = vi
+			.spyOn(notification, "notifyIntentCreated")
+			.mockResolvedValue(undefined as never);
+		try {
+			const sent = structured(await withSecret(() => callSend()));
+			expect(sent).toMatchObject({ status: "sent", approval: "automatic" });
+			expect(notify).not.toHaveBeenCalled();
+			expect(await messageCount(draft.stub)).toBe(1);
+			expect(await sentRows(draft.draftId)).toMatchObject([
+				{ status: "sent", intent_id: sent?.intentId, payload_hash: draft.payloadHash },
+			]);
+			const row = await db
+				.prepare("SELECT approval_mode FROM outbound_sends WHERE draft_id = ?")
+				.bind(draft.draftId)
+				.first<{ approval_mode: string }>();
+			expect(row?.approval_mode).not.toBe("human_confirmed");
+			const event = await db
+				.prepare("SELECT payload_json FROM ops_events WHERE id = ?")
+				.bind(`approval.approved:${String(sent?.intentId)}`)
+				.first<{ payload_json: string }>();
+			expect(JSON.parse(event!.payload_json)).toMatchObject({ channel: "auto" });
+
+			// Asking again about the same draft never sends it twice.
+			await withSecret(() => callSend());
+			expect(await messageCount(draft.stub)).toBe(1);
+			const listed = (await (await api(owner.jar, "GET", "/api/agent-autosend")).json()) as {
+				mailboxes: unknown[];
+			};
+			expect(listed.mailboxes).toMatchObject([
+				{ mailbox_id: draft.mailboxId, daily_limit: 5, sent_today: 1 },
+			]);
+		} finally {
+			notify.mockRestore();
+		}
+	});
+
+	it("asks again past the daily limit, even when two sends race for the last place", async () => {
+		const email = "autosend-limit@example.com";
+		const { draft, callSend } = await wireSendFixture(email, "first");
+		await enableAgentAutosend(db, {
+			mailboxId: draft.mailboxId,
+			dailyLimit: 1,
+			ownerEmail: email,
+		});
+		const second = await anotherDraft(draft.stub, "second");
+		const results = await withSecret(() =>
+			Promise.all([callSend(), callSend({ arguments: { draftId: second } })]),
+		);
+		expect(results.filter((r) => structured(r)?.status === "sent")).toHaveLength(1);
+		expect(results.filter((r) => r.result?.resultType === "input_required")).toHaveLength(1);
+		expect(await messageCount(draft.stub)).toBe(1);
+	});
+
+	it("waits for approval once it is off, or when another owner allowed it", async () => {
+		const email = "autosend-off@example.com";
+		const { owner, draft, callSend } = await wireSendFixture(email, "off");
+		await enableAgentAutosend(db, {
+			mailboxId: draft.mailboxId,
+			dailyLimit: 5,
+			ownerEmail: "previous-owner@example.com",
+		});
+		expect((await withSecret(() => callSend())).result?.resultType).toBe("input_required");
+		await enableAgentAutosend(db, {
+			mailboxId: draft.mailboxId,
+			dailyLimit: 5,
+			ownerEmail: email,
+		});
+		const off = await api(owner.jar, "DELETE", `/api/agent-autosend/${draft.mailboxId}`);
+		expect(off.status).toBe(200);
+		expect((await withSecret(() => callSend())).result?.resultType).toBe("input_required");
+		expect(await messageCount(draft.stub)).toBe(0);
+	});
+
+	it("is only the owner's to give, from this site", async () => {
+		const { owner, draft } = await wireSendFixture("autosend-mine@example.com", "mine");
+		const other = await registerOwner("autosend-other@example.com");
+		const path = `/api/agent-autosend/${draft.mailboxId}`;
+		const body = { dailyLimit: 5 };
+		expect((await api(other.jar, "PUT", path, body)).status).toBe(403);
+		expect((await api(owner.jar, "PUT", path, body, "")).status).toBe(403);
+		expect((await api(owner.jar, "PUT", path, body, "https://evil.example")).status).toBe(403);
+		expect((await api(new Jar(), "PUT", path, body)).status).toBe(401);
+		for (const dailyLimit of [0, 1001, 1.5]) {
+			expect((await api(owner.jar, "PUT", path, { dailyLimit })).status).toBe(400);
+		}
+		const rows = await db
+			.prepare("SELECT COUNT(*) AS n FROM agent_autosend WHERE mailbox_id = ?")
+			.bind(draft.mailboxId)
+			.first<{ n: number }>();
+		expect(rows?.n).toBe(0);
+	});
+
+	it("never covers a control-plane change", async () => {
+		const email = "autosend-control@example.com";
+		const { owner, draft } = await wireSendFixture(email, "control");
+		const intent = await requestControlPlaneChange(
+			env,
+			{ userId: owner.userId, email, owners: [email] },
+			"api_key_create",
+			{
+				mailboxId: draft.mailboxId,
+				body: {
+					environment: "test",
+					sender: `${draft.mailboxId}@imsanti.dev`,
+					scopes: ["transactional:status"],
+				},
+			},
+		);
+		const stored = await db
+			.prepare("SELECT payload_hash FROM approvals WHERE token = ?")
+			.bind(intent.id)
+			.first<{ payload_hash: string }>();
+		const result = await approveIntent(env, {
+			id: intent.id,
+			payloadHash: stored!.payload_hash,
+			channel: "auto",
+			approver: owner.userId,
+		});
+		expect(result.error).toBe("forbidden");
+		expect((await getIntentStatus(env, intent.id)).status).toBe("pending");
 	});
 });

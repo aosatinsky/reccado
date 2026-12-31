@@ -142,7 +142,18 @@ on a server-rendered page with the owner web session**, and so does a short list
 exfiltrating control-plane changes; every other control-plane write applies directly with its
 narrow scope and is undoable (see [MCP](#mcp-agents-scopes-and-approvals)).
 
-The **transactional API** is the one deliberate exception: an operator explicitly creates a
+**Automatic sending, if the owner turns it on.** Under Settings → Agent access an owner can let agents
+send from one of their mailboxes without approving each message. Off by default. The approval is
+still created, bound to the payload hash and used once; it is approved as channel `auto` instead of
+by a click, and `outbound_sends` does not record it as human-confirmed. Only the owner's web session
+can turn it on (session re-read from D1, matching `Origin`), it stops counting if the mailbox changes
+owner, and past its 24-hour limit sends ask for approval again. Control-plane changes are never
+covered. What it gives up: **the approval was the defence against prompt injection.** Anyone can
+write to a mailbox, and a message that talks the agent into sending can now reach the outside with
+anything the agent can read, in every mailbox its token covers, `mail:read:sensitive` included.
+Prefer it for clients without that scope, and keep the limit low.
+
+The **transactional API** is the other deliberate exception: an operator explicitly creates a
 mailbox-bound API key (an explicit, human-created pre-authorization), and sends made with that key
 happen without a per-message confirm step. The key itself is the authorization boundary — possession
 of the pre-authorized credential is what permits the send. Test-environment keys
@@ -271,7 +282,8 @@ exfiltrate data. Everything else applies directly, with a before-snapshot so `re
 - **Secrets never reach the agent.** `api_key_create` / rotate / `api_key_scopes` show the secret
   once, in the owner's approve response on the approval page; only the redacted result is stored in
   `result_json` and tool results strip `secret|token|plaintext`.
-- **Agent drafts: the agent never sends, the owner may.** The rule: the agent can never send; an
+- **Agent drafts: the agent never sends, the owner may.** The rule, where automatic sending (above) is
+  off: the agent can never send; an
   agent-initiated send needs the hash-bound approval; the owner may send an agent-written draft
   directly with the owner web session, bound to the content they were shown; never from Telegram.
   A draft saved over MCP has `origin='mcp'` while it is the agent's. The mailbox DO sends it only
